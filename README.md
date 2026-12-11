@@ -1,4 +1,44 @@
-# macshot
+# ShotCraft
+
+> Open-source macOS screenshot, annotation, Vision OCR, and **AI + Voice Agent Capture** tool — built on top of [`sw33tLie/macshot`](https://github.com/sw33tLie/macshot) (GPL-3.0).
+
+## What ShotCraft adds
+
+- **Shottr-style default hotkeys & instant clipboard workflow** (all customizable in **Settings → Shortcuts**):
+  - `⌘⇧1` — **Capture OCR & QR** (Apple Vision, automatic language detection incl. Polish/English, auto-copies text to clipboard)
+  - `⌘⇧2` — **Capture Area** (immediately auto-copies the selected region to clipboard while keeping the inline annotation toolbar open for arrows, boxes, text, blur, pixelate, counters, spotlight; press `⌘⇧A` anytime to open the AI panel)
+  - `⌃⇧2` — **Capture with AI & Voice** (select region → floating AI & Voice panel opens beside your selection while annotations stay live)
+- **Floating AI & Voice Capture Panel (`⌃⇧2`)**:
+  - Draw arrows/boxes/blur/text *while* the panel is open — sending re-renders the latest annotated PNG.
+  - **Voice dictation**: 16 kHz mono WAV capture (`AVAudioEngine`) sent to any OpenAI-compatible `/v1/audio/transcriptions` endpoint (such as local [VoiceCraft](https://github.com/mateuszruszkowski/voicecraft) / Whisper / VibeVoice-ASR or OpenAI), with automatic on-device **Apple Speech** fallback (`SFSpeechRecognizer`).
+  - **Direct Agent Dispatch** (non-sandboxed main app, safe `Process` argv launch, per-job folder under `~/Library/Application Support/ShotCraft/jobs/<uuid>/` with 7-day retention and live log viewer):
+    - **Hermes CLI** (`hermes chat --oneshot --image ... --in <workspace> --query-file ...`)
+    - **Codex CLI** (`codex exec -i ... -C <workspace> --skip-git-repo-check ...`)
+    - **Claude Code CLI** (`claude -p - --add-dir <jobDir>`)
+    - **Clipboard Bundle** (annotated image + prompt path)
+    - **Custom Command** & **Webhook**
+- **Privacy & public-repo hygiene**:
+  - Zero hardcoded private endpoints or tokens.
+  - API keys stored exclusively in macOS Keychain.
+  - First-time confirmation prompt before sending audio or screenshots to any non-localhost host.
+
+## Build & Install Locally
+
+```bash
+cp Local.xcconfig.example Local.xcconfig
+# Edit Local.xcconfig with your Apple Development team ID (keeps Screen Recording & Mic TCC sticky across rebuilds)
+scripts/build-local.sh --install --launch
+```
+
+Run headless unit tests:
+
+```bash
+scripts/run-tests.sh ShotCraftAITests ShortcutTests BuildVariantTests
+```
+
+---
+
+## Upstream: macshot
 
 > [!IMPORTANT]
 > **Updating to 4.4.0 from 4.3.x or earlier?** macshot's developer signature changed in 4.4.0, so macOS may require you to grant permissions again. If Screen Recording looks enabled but capture fails, remove macshot with the minus button (−) in System Settings, then add it back from Applications with the plus button (+). Re-enable Accessibility or Input Monitoring if prompted. Your settings, history and recordings are preserved. If you already restored permissions on a 4.4.0 beta (beta.3 or later), you don't need to do this again.

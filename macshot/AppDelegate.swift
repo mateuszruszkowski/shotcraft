@@ -14,10 +14,12 @@ enum CaptureMenuItemID: String, CaseIterable {
     case quickCapture = "quickCapture"
     case captureLastArea = "captureLastArea"
     case scrollCapture = "scrollCapture"
+    case captureAI = "captureAI"
 
     static let userDefaultsKey = "captureMenuItemOrder"
     static let defaultOrder: [CaptureMenuItemID] = [
         .captureArea,
+        .captureAI,
         .captureScreen,
         .captureOCR,
         .quickCapture,
@@ -33,6 +35,7 @@ enum CaptureMenuItemID: String, CaseIterable {
         case .quickCapture: return L("Quick Capture")
         case .captureLastArea: return L("Capture Last Area")
         case .scrollCapture: return L("Scroll Capture")
+        case .captureAI: return L("Capture with AI & Voice")
         }
     }
 
@@ -44,6 +47,7 @@ enum CaptureMenuItemID: String, CaseIterable {
         case .quickCapture: return "square.and.arrow.down"
         case .captureLastArea: return "arrow.counterclockwise.circle"
         case .scrollCapture: return "scroll"
+        case .captureAI: return "sparkles"
         }
     }
 
@@ -55,6 +59,7 @@ enum CaptureMenuItemID: String, CaseIterable {
         case .quickCapture: return .quickCapture
         case .captureLastArea: return .captureLastArea
         case .scrollCapture: return .scrollCapture
+        case .captureAI: return .captureAI
         }
     }
 
@@ -197,6 +202,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     private var hudAppearanceObserver: HUDSystemAppearanceObserver?
     private var updaterController: SPUStandardUpdaterController!
     private var overlayControllers: [OverlayWindowController] = []
+    private var aiPanelController: AICapturePanelController?
     private var settingsController: SettingsWindowController?
     private var onboardingController: PermissionOnboardingController?
     // Snapshot before Sparkle starts and can mark this as a previous launch.
@@ -317,8 +323,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // session. Without this, the prune only fires the first time
         // something references ScreenshotHistory.shared.
         _ = ScreenshotHistory.shared
+        AgentDispatcher.pruneExpiredJobs()
 
-        updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+        let hasUpdateFeed = (Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String)?.isEmpty == false
+        updaterController = SPUStandardUpdaterController(startingUpdater: hasUpdateFeed, updaterDelegate: self, userDriverDelegate: nil)
         // Disable silent update downloads — updates should only apply
         // via explicit user action ("Check for Updates..." / Install),
         // so an automatic update can't be mistaken for a silent crash.
@@ -1030,6 +1038,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         case .quickCapture: action = #selector(quickCapture)
         case .captureLastArea: action = #selector(captureLastArea)
         case .scrollCapture: action = #selector(scrollCapture)
+        case .captureAI: action = #selector(captureAI)
         }
 
         let item = NSMenuItem(title: itemID.title, action: action, keyEquivalent: "")
@@ -1098,6 +1107,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             recordGIF: { [weak self] in
                 stamp()
                 self?.perform(#selector(AppDelegate.recordGIFFromHotkey))
+            },
+            captureAI: { [weak self] in
+                stamp()
+                self?.perform(#selector(AppDelegate.captureAIFromHotkey))
             }
         )
     }
@@ -1124,6 +1137,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     private var pendingTranslateOverlayLang: String?
     private var pendingQuickCaptureMode: Bool = false
     private var pendingScrollCaptureMode: Bool = false
+    private var pendingAIMode: Bool = false
     private var capturedWindowTitle: String?
     /// The app that was active before the overlay appeared — re-activated on dismiss.
     /// The app that was active before macshot showed its overlay.
@@ -1246,6 +1260,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     private func beginCaptureOCR(fromMenu: Bool) {
         guard prepareToStartCapture() else { return }
         pendingOCRMode = true
+        startCapture(fromMenu: fromMenu)
+    }
+
+    @objc private func captureAI() {
+        beginCaptureAI(fromMenu: true)
+    }
+
+    @objc private func captureAIFromHotkey() {
+        beginCaptureAI(fromMenu: false)
+    }
+
+    private func beginCaptureAI(fromMenu: Bool) {
+        guard prepareToStartCapture() else { return }
+        pendingAIMode = true
         startCapture(fromMenu: fromMenu)
     }
 
@@ -1530,6 +1558,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         pendingTranslateOverlayLang = nil
         pendingQuickCaptureMode = false
         pendingScrollCaptureMode = false
+        pendingAIMode = false
         pendingRestoreLastArea = false
     }
 
@@ -1572,6 +1601,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             if pendingTranslateOverlayMode { controller.setAutoTranslateOverlayMode(targetLang: pendingTranslateOverlayLang) }
             if pendingQuickCaptureMode { controller.setAutoQuickSaveMode() }
             if pendingScrollCaptureMode { controller.setAutoScrollCaptureMode() }
+            if pendingAIMode { controller.setAutoAIMode() }
             controllers.append(controller)
         }
         overlayControllers.append(contentsOf: controllers)
@@ -1586,6 +1616,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         pendingTranslateOverlayLang = nil
         pendingQuickCaptureMode = false
         pendingScrollCaptureMode = false
+        pendingAIMode = false
         pendingFullScreen = false
         pendingFullScreenRecord = false
 
@@ -1851,6 +1882,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
     private func dismissOverlays(refocusPreviousApp: Bool = true) {
         captureTimingTrace?.mark("dismissOverlays entered refocus=\(refocusPreviousApp)")
+        if let aiPanel = aiPanelController {
+            aiPanelController = nil
+            aiPanel.delegate = nil
+            aiPanel.dismiss()
+        }
         autoreleasepool {
             for controller in overlayControllers {
                 controller.dismiss()
@@ -2724,7 +2760,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     /// Usage: `open macshot://capture`, `open macshot://ocr`, etc.
     private static let screenCaptureURLActions: Set<String> = [
         "capture", "capture-fullscreen", "capture-last", "quick-capture",
-        "ocr", "ocr-translate", "record", "record-fullscreen", "scroll-capture",
+        "ocr", "ocr-translate", "record", "record-fullscreen", "scroll-capture", "ai",
     ]
 
     private func handleURLSchemeAction(_ url: URL) {
@@ -2734,6 +2770,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         case "capture-fullscreen":  captureFullScreen()
         case "quick-capture":       quickCapture()
         case "ocr":                 captureOCR()
+        case "ai":                  captureAI()
         case "ocr-translate":
             // ?target=<lang code, e.g. zh-CN>; omitted → saved default language.
             let target = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -2769,6 +2806,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     // MARK: - Settings
 
     @objc private func openSettings() {
+        showSettings(tabID: nil)
+    }
+
+    private func showSettings(tabID: String?) {
         if settingsController == nil {
             settingsController = SettingsWindowController()
             settingsController?.onHotkeyChanged = { [weak self] in
@@ -2779,7 +2820,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 self?.setupMainMenu()
             }
         }
-        settingsController?.showWindow()
+        settingsController?.showWindow(tabID: tabID)
     }
 
     // MARK: - Quit
@@ -2958,6 +2999,34 @@ extension AppDelegate: OverlayWindowControllerDelegate {
             ocrController = ocr
             ocr.show()
         }
+    }
+
+    func overlayDidRequestAI(_ controller: OverlayWindowController, anchorScreenRect: NSRect) {
+        aiPanelController?.delegate = nil
+        aiPanelController?.dismiss()
+
+        let panel = AICapturePanelController()
+        panel.delegate = self
+        aiPanelController = panel
+
+        let appName = controller.resolvedAppName() ?? previousApp?.localizedName
+        let windowTitle = controller.capturedWindowTitle
+        panel.show(
+            anchorScreenRect: anchorScreenRect,
+            screen: controller.screen,
+            appName: appName,
+            windowTitle: windowTitle,
+            captureImageProvider: { [weak controller] in
+                controller?.renderCurrentAnnotatedRegion()
+            },
+            ocrProvider: { [weak controller] completion in
+                guard let controller else {
+                    completion(nil)
+                    return
+                }
+                controller.recognizeCurrentRegionText(completion: completion)
+            }
+        )
     }
 
     func overlayDidRequestUpload(_ controller: OverlayWindowController, image: NSImage, annotationData: CaptureAnnotationData?) {
@@ -3839,6 +3908,36 @@ extension AppDelegate: OverlayWindowControllerDelegate {
 extension AppDelegate: PinWindowControllerDelegate {
     func pinWindowDidClose(_ controller: PinWindowController) {
         pinControllers.removeAll { $0 === controller }
+    }
+}
+
+// MARK: - AICapturePanelDelegate
+
+extension AppDelegate: AICapturePanelDelegate {
+    func aiCapturePanelDidDismiss(_ controller: AICapturePanelController) {
+        if aiPanelController === controller {
+            aiPanelController = nil
+        }
+        dismissOverlays()
+    }
+
+    func aiCapturePanel(_ controller: AICapturePanelController, didStartJob handle: AgentJobHandle) {
+        if aiPanelController === controller {
+            aiPanelController = nil
+        }
+        if let image = NSImage(contentsOf: handle.job.imageURL) {
+            ScreenshotHistory.shared.add(image: image)
+        }
+        dismissOverlays(refocusPreviousApp: false)
+        AIJobResultWindowController.shared.track(handle: handle)
+    }
+
+    func aiCapturePanelDidRequestOpenSettings(_ controller: AICapturePanelController) {
+        if aiPanelController === controller {
+            aiPanelController = nil
+        }
+        dismissOverlays(refocusPreviousApp: false)
+        showSettings(tabID: "ai")
     }
 }
 

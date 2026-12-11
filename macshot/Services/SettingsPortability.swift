@@ -65,6 +65,16 @@ enum SettingsPortability {
         // Account PII / history that isn't credential-named but shouldn't leave the machine.
         "gdriveUserEmail",
         "imgbbUploads",   // uploaded image links + delete URLs
+        // Machine-specific ShotCraft AI paths, endpoints, and host approvals.
+        "aiCaptureRecentWorkspaces",
+        "aiCaptureSelectedWorkspace",
+        "aiCaptureAppWorkspaceMap",
+        "aiCaptureHermesBinaryPath",
+        "aiCaptureCodexBinaryPath",
+        "aiCaptureClaudeBinaryPath",
+        "aiCaptureApprovedExternalHosts",
+        "aiCaptureTranscriptionEndpointURL",
+        "aiCaptureWebhookURL",
     ]
 
     /// Prefixes of OS/framework key families macOS injects into every app's domain. Stable —

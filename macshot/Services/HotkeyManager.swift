@@ -23,6 +23,7 @@ class HotkeyManager {
         case pinFromClipboard = 11
         case clearHistory = 12
         case recordGIF = 13
+        case captureAI = 14
 
         var keyCodeKey: String {
             switch self {
@@ -39,6 +40,7 @@ class HotkeyManager {
             case .pinFromClipboard: return "hotkeyPinClipboardKeyCode"
             case .clearHistory: return "hotkeyClearHistoryKeyCode"
             case .recordGIF: return "hotkeyRecordGIFKeyCode"
+            case .captureAI: return "hotkeyAIKeyCode"
             }
         }
 
@@ -57,6 +59,7 @@ class HotkeyManager {
             case .pinFromClipboard: return "hotkeyPinClipboardModifiers"
             case .clearHistory: return "hotkeyClearHistoryModifiers"
             case .recordGIF: return "hotkeyRecordGIFModifiers"
+            case .captureAI: return "hotkeyAIModifiers"
             }
         }
 
@@ -79,17 +82,18 @@ class HotkeyManager {
             case .pinFromClipboard: return L("Pin from Clipboard")
             case .clearHistory: return L("Clear History")
             case .recordGIF: return "\(L("Record")) \(L("GIF"))"
+            case .captureAI: return L("Capture with AI & Voice")
             }
         }
 
         var defaultKeyCode: UInt32 {
             switch self {
-            case .captureArea: return UInt32(kVK_ANSI_X)
+            case .captureArea: return UInt32(kVK_ANSI_2)
             case .captureFullScreen: return UInt32(kVK_ANSI_F)
             case .recordArea: return UInt32(kVK_ANSI_R)
             case .recordScreen: return 0
             case .historyOverlay: return UInt32(kVK_ANSI_H)
-            case .captureOCR: return UInt32(kVK_ANSI_T)
+            case .captureOCR: return UInt32(kVK_ANSI_1)
             case .quickCapture: return UInt32(kVK_ANSI_S)
             case .scrollCapture: return 0
             case .openFromClipboard: return 0  // no default hotkey
@@ -97,12 +101,14 @@ class HotkeyManager {
             case .pinFromClipboard: return 0    // no default hotkey
             case .clearHistory: return 0        // no default hotkey
             case .recordGIF: return 0           // no default hotkey
+            case .captureAI: return UInt32(kVK_ANSI_2)
             }
         }
 
         var defaultModifiers: UInt32 {
             switch self {
             case .recordScreen, .scrollCapture, .openFromClipboard, .captureLastArea, .pinFromClipboard, .clearHistory, .recordGIF: return 0
+            case .captureAI: return UInt32(controlKey | shiftKey)
             default: return UInt32(cmdKey | shiftKey)
             }
         }
@@ -145,7 +151,7 @@ class HotkeyManager {
     }
 
     /// Register all hotkeys with their callbacks.
-    func registerAll(captureArea: @escaping () -> Void, captureFullScreen: @escaping () -> Void, recordArea: @escaping () -> Void, recordScreen: @escaping () -> Void, historyOverlay: @escaping () -> Void, captureOCR: @escaping () -> Void, quickCapture: @escaping () -> Void, scrollCapture: @escaping () -> Void, openFromClipboard: @escaping () -> Void, captureLastArea: @escaping () -> Void, pinFromClipboard: @escaping () -> Void, clearHistory: @escaping () -> Void, recordGIF: @escaping () -> Void) {
+    func registerAll(captureArea: @escaping () -> Void, captureFullScreen: @escaping () -> Void, recordArea: @escaping () -> Void, recordScreen: @escaping () -> Void, historyOverlay: @escaping () -> Void, captureOCR: @escaping () -> Void, quickCapture: @escaping () -> Void, scrollCapture: @escaping () -> Void, openFromClipboard: @escaping () -> Void, captureLastArea: @escaping () -> Void, pinFromClipboard: @escaping () -> Void, clearHistory: @escaping () -> Void, recordGIF: @escaping () -> Void, captureAI: @escaping () -> Void) {
         unregisterAll()
         Self.resolveDuplicateHotkeys()
         register(slot: .captureArea, callback: captureArea)
@@ -161,6 +167,7 @@ class HotkeyManager {
         register(slot: .pinFromClipboard, callback: pinFromClipboard)
         register(slot: .clearHistory, callback: clearHistory)
         register(slot: .recordGIF, callback: recordGIF)
+        register(slot: .captureAI, callback: captureAI)
     }
 
     private func installEventHandler() {

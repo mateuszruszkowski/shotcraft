@@ -31,6 +31,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             TabDef(id: "shortcuts", label: "Shortcuts", symbolName: "keyboard",                  legacyImageName: NSImage.preferencesGeneralName),
             TabDef(id: "tools",     label: "Tools",     symbolName: "paintbrush",                legacyImageName: NSImage.preferencesGeneralName),
             TabDef(id: "recording", label: "Recording", symbolName: "record.circle",             legacyImageName: NSImage.preferencesGeneralName),
+            TabDef(id: "ai",        label: "AI & Voice", symbolName: "sparkles",                 legacyImageName: NSImage.preferencesGeneralName),
         ]
         #if !OFFLINE
         tabs.append(TabDef(id: "uploads", label: "Uploads", symbolName: "icloud.and.arrow.up", legacyImageName: NSImage.preferencesGeneralName))
@@ -111,7 +112,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var quickModePopup: NSPopUpButton!
     private var quickCaptureOpenEditorCheckbox: NSButton!
     private var openEditorAfterSelectionCheckbox: NSButton!
+    private var autoCopyOnSelectCheckbox: NSButton!
     private var closeEditorAfterCopyCheckbox: NSButton!
+    private var aiSettingsBuilder: AISettingsViewBuilder?
     private var imageFormatPopup: NSPopUpButton!
     private var clipboardFormatCheckbox: NSButton!
     private var qualitySlider: NSSlider!
@@ -216,6 +219,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         tabContentViews["shortcuts"] = makeShortcutsTabView()
         tabContentViews["tools"]     = makeToolsTabView()
         tabContentViews["recording"] = makeRecordingTabView()
+        let aiBuilder = AISettingsViewBuilder()
+        aiSettingsBuilder = aiBuilder
+        tabContentViews["ai"]        = aiBuilder.makeView()
         #if !OFFLINE
         tabContentViews["uploads"] = makeUploadsTabView()
         #endif
@@ -232,16 +238,16 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         sep.translatesAutoresizingMaskIntoConstraints = false
 
         // Footer labels
-        let madeBy = NSTextField(labelWithString: "\(L("Made by")) sw33tLie")
+        let madeBy = NSTextField(labelWithString: "ShotCraft · fork of sw33tLie/macshot")
         madeBy.font = NSFont.systemFont(ofSize: 11)
         madeBy.textColor = .secondaryLabelColor
         madeBy.translatesAutoresizingMaskIntoConstraints = false
 
-        let linkBtn = NSButton(title: "github.com/sw33tLie/macshot", target: self, action: #selector(openGitHub))
+        let linkBtn = NSButton(title: "github.com/mateuszruszkowski/shotcraft", target: self, action: #selector(openGitHub))
         linkBtn.bezelStyle = .inline
         linkBtn.isBordered = false
         linkBtn.font = NSFont.systemFont(ofSize: 11)
-        linkBtn.attributedTitle = NSAttributedString(string: "github.com/sw33tLie/macshot", attributes: [
+        linkBtn.attributedTitle = NSAttributedString(string: "github.com/mateuszruszkowski/shotcraft", attributes: [
             .font: NSFont.systemFont(ofSize: 11),
             .foregroundColor: NSColor.linkColor,
             .underlineStyle: NSUnderlineStyle.single.rawValue,
@@ -722,6 +728,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         tabContentViews["shortcuts"] = makeShortcutsTabView()
         tabContentViews["tools"] = makeToolsTabView()
         tabContentViews["recording"] = makeRecordingTabView()
+        let aiBuilder = AISettingsViewBuilder()
+        aiSettingsBuilder = aiBuilder
+        tabContentViews["ai"] = aiBuilder.makeView()
         #if !OFFLINE
         tabContentViews["uploads"] = makeUploadsTabView()
         #endif
@@ -815,6 +824,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         stack.setCustomSpacing(12, after: stack.arrangedSubviews.last!)
 
         // Checkboxes
+        autoCopyOnSelectCheckbox = NSButton(checkboxWithTitle: L("Auto-copy selection to clipboard"), target: self, action: #selector(autoCopyOnSelectChanged(_:)))
         openEditorAfterSelectionCheckbox = NSButton(checkboxWithTitle: L("Open in Editor right after selection"), target: self, action: #selector(openEditorAfterSelectionChanged(_:)))
         copySoundCheckbox = NSButton(checkboxWithTitle: L("Play sound on capture"), target: self, action: #selector(copySoundChanged(_:)))
         rememberToolCheckbox = NSButton(checkboxWithTitle: L("Remember last selected tool"), target: self, action: #selector(rememberToolChanged(_:)))
@@ -844,7 +854,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         filenameTemplatePreview.textColor = .secondaryLabelColor
         filenameTemplatePreview.lineBreakMode = .byTruncatingMiddle
 
-        for cb in [openEditorAfterSelectionCheckbox!, copySoundCheckbox!, startCapturesInMoveModeCheckbox!, rememberToolCheckbox!, thumbnailCheckbox!] {
+        for cb in [autoCopyOnSelectCheckbox!, openEditorAfterSelectionCheckbox!, copySoundCheckbox!, startCapturesInMoveModeCheckbox!, rememberToolCheckbox!, thumbnailCheckbox!] {
             stack.addArrangedSubview(indented(cb))
             stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
         }
@@ -2864,6 +2874,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             quickModePopup.itemArray.first { $0.representedObject as? Int == quickMode.rawValue })
         quickCaptureOpenEditorCheckbox.state = UserDefaults.standard.bool(forKey: "quickCaptureOpenEditor") ? .on : .off
         openEditorAfterSelectionCheckbox.state = UserDefaults.standard.bool(forKey: "openEditorAfterSelection") ? .on : .off
+        autoCopyOnSelectCheckbox.state = (UserDefaults.standard.object(forKey: "autoCopyOnSelect") as? Bool ?? true) ? .on : .off
         closeEditorAfterCopyCheckbox.state = UserDefaults.standard.bool(forKey: "closeEditorAfterCopy") ? .on : .off
 
         selectImageFormat(ImageEncoder.format)
@@ -3055,8 +3066,11 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         guard idx >= 0, idx < languages.count else { return }
         LanguageManager.shared.currentLanguage = languages[idx].code
     }
+    @objc private func autoCopyOnSelectChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: "autoCopyOnSelect")
+    }
     @objc private func openGitHub() {
-        if let url = URL(string: "https://github.com/sw33tLie/macshot") { NSWorkspace.shared.open(url) }
+        if let url = URL(string: "https://github.com/mateuszruszkowski/shotcraft") { NSWorkspace.shared.open(url) }
     }
     @objc private func imageFormatChanged(_ sender: NSPopUpButton) {
         guard let raw = sender.selectedItem?.representedObject as? String,
@@ -3716,8 +3730,12 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         }
     }
 
-    func showWindow() {
+    func showWindow(tabID: String? = nil) {
         loadSettings()
+        if let tabID, tabContentViews[tabID] != nil {
+            window?.toolbar?.selectedItemIdentifier = NSToolbarItem.Identifier(tabID)
+            showTab(id: tabID)
+        }
         window?.center()
         window?.makeKeyAndOrderFront(nil)
         NSApp.setActivationPolicy(.regular)

@@ -84,10 +84,12 @@ protocol OverlayWindowControllerDelegate: AnyObject {
     func overlayCrossScreenImage(_ controller: OverlayWindowController) -> NSImage?
     func overlayDidChangeSnapMode(_ controller: OverlayWindowController)
     func overlayDidRequestRestoreLastSelection(_ controller: OverlayWindowController)
+    func overlayDidRequestAI(_ controller: OverlayWindowController, anchorScreenRect: NSRect)
 }
 
 extension OverlayWindowControllerDelegate {
     func overlayDidRequestRestoreLastSelection(_ controller: OverlayWindowController) {}
+    func overlayDidRequestAI(_ controller: OverlayWindowController, anchorScreenRect: NSRect) {}
     func overlayDidRequestCopyScrollCapture(_ controller: OverlayWindowController) {
         overlayDidRequestStopScrollCapture(controller)
     }
@@ -383,6 +385,34 @@ class OverlayWindowController {
         overlayView?.autoConfirmMode = true
     }
 
+    /// Set flag so overlay opens the floating AI & Voice panel after selection
+    /// while keeping annotation tools live.
+    func setAutoAIMode() {
+        overlayView?.autoAIMode = true
+    }
+
+    /// Render the currently selected region with all live annotations and edits baked in.
+    func renderCurrentAnnotatedRegion() -> NSImage? {
+        guard var image = captureRegion() else { return nil }
+        image = applyBeautifyIfNeeded(image) ?? image
+        return image
+    }
+
+    /// Run Vision OCR on the currently selected region (including live annotations) without dismissing the overlay.
+    func recognizeCurrentRegionText(completion: @escaping (String?) -> Void) {
+        guard let image = renderCurrentAnnotatedRegion(),
+              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            completion(nil)
+            return
+        }
+        recognizeTextAndQRCodes(cgImage) { result in
+            DispatchQueue.main.async {
+                let text = result.copyText.trimmingCharacters(in: .whitespacesAndNewlines)
+                completion(text.isEmpty ? nil : text)
+            }
+        }
+    }
+
     /// Enter recording mode — shows recording toolbar buttons in the normal toolbar.
     func enterRecordingMode() {
         overlayView?.isRecording = true
@@ -595,7 +625,40 @@ extension OverlayWindowController: OverlayViewDelegate {
     }
 
     func overlayViewDidFinishSelection(_ rect: NSRect) {
-        // No-op: window is already key (.nonactivatingPanel + makeKeyAndOrderFront).
+        guard let view = overlayView else { return }
+        let autoCopy = UserDefaults.standard.object(forKey: "autoCopyOnSelect") as? Bool ?? true
+        if autoCopy,
+           !view.autoOCRMode,
+           !view.autoQuickSaveMode,
+           !view.autoScrollCaptureMode,
+           !view.autoEnterRecordingMode,
+           !view.autoConfirmMode,
+           !view.autoAIMode,
+           !view.isRecording,
+           rect.width > 1,
+           rect.height > 1,
+           let image = captureRegion() {
+            copyImageToClipboard(image)
+        }
+    }
+
+    func overlayViewDidRequestAI() {
+        guard let view = overlayView, view.selectionRect.width > 1, view.selectionRect.height > 1 else {
+            return
+        }
+        let anchorScreenRect: NSRect
+        if let window = overlayWindow {
+            let winRect = view.convert(view.selectionRect, to: nil)
+            anchorScreenRect = window.convertToScreen(winRect)
+        } else {
+            anchorScreenRect = NSRect(
+                x: screen.frame.origin.x + view.selectionRect.origin.x,
+                y: screen.frame.origin.y + view.selectionRect.origin.y,
+                width: view.selectionRect.width,
+                height: view.selectionRect.height
+            )
+        }
+        overlayDelegate?.overlayDidRequestAI(self, anchorScreenRect: anchorScreenRect)
     }
 
     func overlayViewSelectionDidChange(_ rect: NSRect) {

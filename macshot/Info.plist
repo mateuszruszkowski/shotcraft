@@ -14,9 +14,10 @@
 		</dict>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>macshot Actions</string>
+			<string>ShotCraft Actions</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>shotcraft</string>
 				<string>macshot</string>
 			</array>
 		</dict>
@@ -91,23 +92,24 @@
 		</dict>
 	</array>
 	<key>Privacy - Screen Capture Usage Description</key>
-	<string>macshot needs screen recording permission to capture screenshots.</string>
+	<string>ShotCraft needs screen recording permission to capture screenshots.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>macshot can record microphone audio during screen recordings.</string>
+	<string>ShotCraft uses the microphone to record voice instructions for AI captures and microphone audio during screen recordings.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>macshot can show a webcam overlay during screen recordings.</string>
+	<string>ShotCraft can show a webcam overlay during screen recordings.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>macshot transcribes your recordings on this Mac to create captions. Audio is not uploaded.</string>
-	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/sw33tLie/macshot/main/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>+5RTT9lGyoeOYAYuNfCdPhxugmruYvRDyFXgk6VPY1c=</string>
+	<string>ShotCraft can transcribe your voice instructions and recordings on this Mac.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>SUEnableInstallerLauncherService</key>
-	<true/>
+	<false/>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 </dict>

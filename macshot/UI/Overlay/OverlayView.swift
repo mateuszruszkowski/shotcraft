@@ -34,10 +34,12 @@ protocol OverlayViewDelegate: AnyObject {
     func overlayViewRemoteSelectionDidFinish(_ rect: NSRect)
     func overlayViewDidRequestAddCapture()
     func overlayViewDidRequestRestoreLastSelection()
+    func overlayViewDidRequestAI()
 }
 
 extension OverlayViewDelegate {
     func overlayViewDidRequestRestoreLastSelection() {}
+    func overlayViewDidRequestAI() {}
     /// ⌘C during scroll capture: stop and put the stitched image on the
     /// clipboard whatever the capture mode. Plain Stop by default.
     func overlayViewDidRequestCopyScrollCapture() { overlayViewDidRequestStopScrollCapture() }
@@ -837,6 +839,7 @@ class OverlayView: NSView {
     var autoQuickSaveMode: Bool = false  // set by "Quick Capture" menu — quick-saves immediately after selection
     var autoScrollCaptureMode: Bool = false  // set by "Scroll Capture" menu — triggers scroll capture immediately after selection
     var autoConfirmMode: Bool = false  // set by "Add Capture" — auto-confirms selection (no toolbars, no save)
+    var autoAIMode: Bool = false  // set by "Capture with AI & Voice" — opens floating AI panel while keeping annotation overlay live
 
     // Recording session overrides (popover settings — nil means use UserDefaults default)
     var sessionRecordingFPS: Int?
@@ -7398,6 +7401,11 @@ class OverlayView: NSView {
             autoConfirmMode = false
             overlayDelegate?.overlayViewDidConfirm()
         }
+        // Auto-open floating AI & Voice panel while keeping the annotation overlay active
+        if autoAIMode {
+            autoAIMode = false
+            overlayDelegate?.overlayViewDidRequestAI()
+        }
     }
 
     /// Spinner centered on the selection while `isRecognizingText` is set.
@@ -9759,6 +9767,10 @@ class OverlayView: NSView {
 
         // Annotation copy/paste/duplicate (no text editing active).
         if state == .selected {
+            if KeyboardShortcutMatcher.matches(event, character: "a", modifiers: [.command, .shift]) {
+                overlayDelegate?.overlayViewDidRequestAI()
+                return true
+            }
             if KeyboardShortcutMatcher.matches(event, character: "c", modifiers: .command) {
                 if !selectedAnnotations.isEmpty {
                     copySelectedAnnotations()
@@ -10971,6 +10983,7 @@ class OverlayView: NSView {
         autoQuickSaveMode = false
         autoScrollCaptureMode = false
         autoConfirmMode = false
+        autoAIMode = false
         isRecognizingText = false
         pendingDoubleClickCopy = nil
         lastMouseUpAt = -.infinity

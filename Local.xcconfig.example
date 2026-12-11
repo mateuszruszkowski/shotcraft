@@ -1,0 +1,9 @@
+// Copy this file to Local.xcconfig (gitignored) to sign local builds with your
+// persistent signing identity so macOS Screen Recording & Microphone TCC
+// permissions survive rebuilds.
+//
+// Find your identity with:
+//   security find-identity -v -p codesigning
+//
+// DEVELOPMENT_TEAM = YOUR_TEAM_ID
+// CODE_SIGN_STYLE = Automatic
