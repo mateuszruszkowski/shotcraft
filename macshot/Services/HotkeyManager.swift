@@ -114,6 +114,7 @@ class HotkeyManager {
         }
     }
 
+    private let heldCaps = HeldCapsLock()
     private var hotKeyRefs: [HotkeySlot: EventHotKeyRef] = [:]
     private var callbacks: [HotkeySlot: () -> Void] = [:]
     /// While Settings records a shortcut, re-registration (menu reorder,
@@ -151,7 +152,7 @@ class HotkeyManager {
     }
 
     /// Register all hotkeys with their callbacks.
-    func registerAll(captureArea: @escaping () -> Void, captureFullScreen: @escaping () -> Void, recordArea: @escaping () -> Void, recordScreen: @escaping () -> Void, historyOverlay: @escaping () -> Void, captureOCR: @escaping () -> Void, quickCapture: @escaping () -> Void, scrollCapture: @escaping () -> Void, openFromClipboard: @escaping () -> Void, captureLastArea: @escaping () -> Void, pinFromClipboard: @escaping () -> Void, clearHistory: @escaping () -> Void, recordGIF: @escaping () -> Void, captureAI: @escaping () -> Void) {
+    func registerAll(annotate: @escaping () -> Void, captureArea: @escaping () -> Void, captureFullScreen: @escaping () -> Void, recordArea: @escaping () -> Void, recordScreen: @escaping () -> Void, historyOverlay: @escaping () -> Void, captureOCR: @escaping () -> Void, quickCapture: @escaping () -> Void, scrollCapture: @escaping () -> Void, openFromClipboard: @escaping () -> Void, captureLastArea: @escaping () -> Void, pinFromClipboard: @escaping () -> Void, clearHistory: @escaping () -> Void, recordGIF: @escaping () -> Void, captureAI: @escaping () -> Void) {
         unregisterAll()
         Self.resolveDuplicateHotkeys()
         register(slot: .captureArea, callback: captureArea)
@@ -168,6 +169,13 @@ class HotkeyManager {
         register(slot: .clearHistory, callback: clearHistory)
         register(slot: .recordGIF, callback: recordGIF)
         register(slot: .captureAI, callback: captureAI)
+        heldCaps.onCapture = annotate
+        if !isSuspended {
+            installEventHandler()
+            heldCaps.start()
+        }
+        os_log("ShotCraft registered OCR=%{public}d area=%{public}d AI=%{public}d", type: .default,
+               hotKeyRefs[.captureOCR] != nil, hotKeyRefs[.captureArea] != nil, hotKeyRefs[.captureAI] != nil)
     }
 
     private func installEventHandler() {
@@ -185,6 +193,11 @@ class HotkeyManager {
                 GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                   nil, MemoryLayout<EventHotKeyID>.size, nil, &hotkeyID)
 
+                if hotkeyID.signature == HeldCapsLock.signature {
+                    mgr.heldCaps.fire()
+                    return noErr
+                }
+                guard hotkeyID.signature == 0x4D53_4854 else { return OSStatus(eventNotHandledErr) }
                 if let slot = HotkeySlot(rawValue: Int(hotkeyID.id)), let callback = mgr.callbacks[slot] {
                     os_log("CARBON HANDLER ENTERED slot=%{public}d abs=%{public}.6f isMain=%{public}@",
                            log: hotkeyLog, type: .info,
@@ -206,6 +219,8 @@ class HotkeyManager {
     }
 
     func unregisterAll() {
+        heldCaps.stop()
+        heldCaps.onCapture = nil
         for (_, ref) in hotKeyRefs {
             UnregisterEventHotKey(ref)
         }
@@ -224,6 +239,7 @@ class HotkeyManager {
     /// shortcut they must be off, or pressing a bound chord fires its action
     /// instead of being recorded.
     func suspend() {
+        heldCaps.stop()
         isSuspended = true
         for (_, ref) in hotKeyRefs {
             UnregisterEventHotKey(ref)
@@ -234,6 +250,10 @@ class HotkeyManager {
     /// Re-register every slot that has a callback, from the stored bindings.
     func resume() {
         isSuspended = false
+        if heldCaps.onCapture != nil {
+            installEventHandler()
+            heldCaps.start()
+        }
         for (slot, callback) in callbacks {
             register(slot: slot, callback: callback)
         }

@@ -342,8 +342,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             setMenuBarIconVisible(false)
         }
         registerHotkey()
-        // Load the capture sound ahead of the first capture, off the main thread.
-        CaptureSound.shared.warmUp()
+        os_log("ShotCraft screen=%{public}d sound=%{public}d input=%{public}d", type: .default,
+               CGPreflightScreenCaptureAccess(), CaptureSound.enabled, CGPreflightListenEventAccess())
+        if CaptureSound.enabled { CaptureSound.shared.warmUp() }
 
         // Listen for duplicate-launch notification to restore icon
         DistributedNotificationCenter.default().addObserver(
@@ -1060,6 +1061,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             os_log("HOTKEY CALLBACK FIRED at abs=%{public}.6f", log: timingLog, type: .info, now)
         }
         HotkeyManager.shared.registerAll(
+            annotate: { [weak self] in
+                stamp()
+                self?.beginCaptureArea(fromMenu: false, mode: .annotate)
+            },
             captureArea: { [weak self] in
                 stamp()
                 self?.perform(#selector(AppDelegate.captureScreenFromHotkey))
@@ -1135,6 +1140,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     private var pendingOCRMode: Bool = false
     private var pendingTranslateOverlayMode: Bool = false
     private var pendingTranslateOverlayLang: String?
+    private var pendingAreaMode: AreaCaptureMode = .standard
     private var pendingQuickCaptureMode: Bool = false
     private var pendingScrollCaptureMode: Bool = false
     private var pendingAIMode: Bool = false
@@ -1213,11 +1219,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
 
     @objc private func captureScreenFromHotkey() {
-        beginCaptureArea(fromMenu: false)
+        beginCaptureArea(fromMenu: false, mode: .clipboard)
     }
 
-    private func beginCaptureArea(fromMenu: Bool) {
+    private func beginCaptureArea(fromMenu: Bool, mode: AreaCaptureMode = .standard) {
         guard prepareToStartCapture() else { return }
+        pendingAreaMode = mode
         startCapture(fromMenu: fromMenu)
     }
 
@@ -1556,6 +1563,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         pendingOCRMode = false
         pendingTranslateOverlayMode = false
         pendingTranslateOverlayLang = nil
+        pendingAreaMode = .standard
         pendingQuickCaptureMode = false
         pendingScrollCaptureMode = false
         pendingAIMode = false
@@ -1599,6 +1607,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             if pendingRecordMode { controller.setAutoRecordMode() }
             if pendingOCRMode { controller.setAutoOCRMode() }
             if pendingTranslateOverlayMode { controller.setAutoTranslateOverlayMode(targetLang: pendingTranslateOverlayLang) }
+            controller.setAreaMode(pendingAreaMode)
             if pendingQuickCaptureMode { controller.setAutoQuickSaveMode() }
             if pendingScrollCaptureMode { controller.setAutoScrollCaptureMode() }
             if pendingAIMode { controller.setAutoAIMode() }
@@ -1614,6 +1623,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         pendingOCRMode = false
         pendingTranslateOverlayMode = false
         pendingTranslateOverlayLang = nil
+        pendingAreaMode = .standard
         pendingQuickCaptureMode = false
         pendingScrollCaptureMode = false
         pendingAIMode = false
@@ -2347,7 +2357,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
 
     private func playCopySound() {
-        let soundEnabled = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
+        let soundEnabled = CaptureSound.enabled
         guard soundEnabled else { return }
         CaptureSound.shared.play()
     }
@@ -4012,7 +4022,7 @@ extension AppDelegate: NSMenuDelegate {
         ImageEncoder.copyToClipboard(image)
         showFloatingThumbnail(image: image, historyEntryID: entry.id)
 
-        let soundEnabled = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
+        let soundEnabled = CaptureSound.enabled
         if soundEnabled {
             CaptureSound.shared.play()
         }

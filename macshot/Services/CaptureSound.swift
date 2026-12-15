@@ -11,6 +11,8 @@ import Foundation
 /// isolation, and the player must never be touched from the main thread.
 nonisolated final class CaptureSound: @unchecked Sendable {
 
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: "playCopySound") }
+
     static let shared = CaptureSound(start: CaptureSound.playerStart())
 
     private let queue = DispatchQueue(label: "com.sw33tlie.macshot.capture-sound", qos: .userInitiated)

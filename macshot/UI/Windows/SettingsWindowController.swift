@@ -2775,7 +2775,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         captureMenuOrder = CaptureMenuItemID.orderedItems()
         rebuildCaptureMenuOrderRows()
 
-        let copySound = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
+        let copySound = CaptureSound.enabled
         copySoundCheckbox.state = copySound ? .on : .off
 
         // rememberSelectionCheckbox removed

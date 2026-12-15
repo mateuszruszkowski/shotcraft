@@ -916,7 +916,7 @@ extension DetachedEditorWindowController: OverlayViewDelegate {
     }
 
     private func playCopySound() {
-        let enabled = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
+        let enabled = CaptureSound.enabled
         guard enabled else { return }
         CaptureSound.shared.play()
     }

@@ -243,8 +243,7 @@ enum ImageEncoder {
         UserDefaults.standard.bool(forKey: "clipboardIncludesImageFormat")
     }
 
-    static func copyToClipboard(_ image: NSImage) {
-        let pasteboard = NSPasteboard.general
+    static func copyToClipboard(_ image: NSImage, to pasteboard: NSPasteboard = .general) {
         let generation = beginClipboardCopy()
         let changeCount = pasteboard.changeCount
         let includeFormat = clipboardIncludesImageFormat

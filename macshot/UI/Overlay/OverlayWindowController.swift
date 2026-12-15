@@ -3,6 +3,10 @@ import CoreImage
 import UniformTypeIdentifiers
 import Vision
 
+enum AreaCaptureMode {
+    case standard, clipboard, annotate
+}
+
 /// Editable annotation data bundled with a confirmed capture.
 struct CaptureAnnotationData {
     let rawImage: NSImage       // screenshot without annotations
@@ -467,6 +471,13 @@ class OverlayWindowController {
         overlayView?.needsDisplay = true
     }
 
+    var imagePasteboard = NSPasteboard.general
+
+    func setAreaMode(_ mode: AreaCaptureMode) {
+        overlayView?.areaMode = mode
+        if mode == .clipboard { setAutoConfirmMode() }
+    }
+
     /// End the current capture session. The window/view/panel are KEPT ALIVE
     /// and returned to a clean idle state, so the next session can reuse this
     /// same controller (and crucially, the same NSPanel CGSWindow — which is
@@ -518,7 +529,7 @@ class OverlayWindowController {
     }
 
     private func playCopySound() {
-        let soundEnabled = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
+        let soundEnabled = CaptureSound.enabled
         guard soundEnabled else { return }
         CaptureSound.shared.play()
     }
@@ -612,7 +623,7 @@ class OverlayWindowController {
     }
 
     private func copyImageToClipboard(_ image: NSImage) {
-        ImageEncoder.copyToClipboard(image)
+        ImageEncoder.copyToClipboard(image, to: imagePasteboard)
     }
 
 }
@@ -676,6 +687,17 @@ extension OverlayWindowController: OverlayViewDelegate {
     }
 
     func overlayViewDidConfirm() {
+        if overlayView?.areaMode == .clipboard {
+            guard let image = captureRegion() else {
+                dismiss()
+                overlayDelegate?.overlayDidCancel(self)
+                return
+            }
+            copyImageToClipboard(image)
+            dismiss()
+            overlayDelegate?.overlayDidConfirm(self, capturedImage: nil, annotationData: nil)
+            return
+        }
         // Snapshot post-processing config before dismissing (view will be torn down)
         let hasEffects = overlayView?.effectsActive ?? false
         let effectsCfg = overlayView?.effectsConfig ?? ImageEffectsConfig()

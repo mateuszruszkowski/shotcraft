@@ -836,6 +836,7 @@ class OverlayView: NSView {
     var autoOCRMode: Bool = false  // set by "Capture OCR & QR" menu — triggers OCR immediately after selection
     var autoTranslateOverlayMode: Bool = false  // set by macshot://ocr-translate — OCR + translate + overlay after selection
     var autoTranslateOverlayLang: String?  // target language for autoTranslateOverlayMode (nil = saved default)
+    var areaMode: AreaCaptureMode = .standard
     var autoQuickSaveMode: Bool = false  // set by "Quick Capture" menu — quick-saves immediately after selection
     var autoScrollCaptureMode: Bool = false  // set by "Scroll Capture" menu — triggers scroll capture immediately after selection
     var autoConfirmMode: Bool = false  // set by "Add Capture" — auto-confirms selection (no toolbars, no save)
@@ -7305,7 +7306,8 @@ class OverlayView: NSView {
     }
 
     private func finishSelection() {
-        let opensEditor = UserDefaults.standard.bool(forKey: "openEditorAfterSelection")
+        let opensEditor = areaMode == .standard && !autoAIMode
+            && UserDefaults.standard.bool(forKey: "openEditorAfterSelection")
             && !autoEnterRecordingMode && !autoOCRMode && !autoTranslateOverlayMode
             && !autoQuickSaveMode && !autoScrollCaptureMode && !autoConfirmMode
         if selectionRect.width > 5 || selectionRect.height > 5 {
@@ -10874,6 +10876,7 @@ class OverlayView: NSView {
     }
 
     func reset() {
+        areaMode = .standard
         state = .idle
         selectionRect = .zero
         selectionIsWindowSnap = false

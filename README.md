@@ -4,9 +4,11 @@
 
 ## What ShotCraft adds
 
-- **Shottr-style default hotkeys & instant clipboard workflow** (all customizable in **Settings → Shortcuts**):
+- **Shottr-style default hotkeys & instant clipboard workflow**:
   - `⌘⇧1` — **Capture OCR & QR** (Apple Vision, automatic language detection incl. Polish/English, auto-copies text to clipboard)
-  - `⌘⇧2` — **Capture Area** (immediately auto-copies the selected region to clipboard while keeping the inline annotation toolbar open for arrows, boxes, text, blur, pixelate, counters, spotlight; press `⌘⇧A` anytime to open the AI panel)
+  - `⌘⇧2` — **Copy region**. Release the mouse to copy the image and close the overlay. This shortcut skips the editor, file saving and capture history.
+  - **Hold Caps Lock + ⌘ and press 2** to annotate the selection. Release Caps Lock to restore ordinary ⌘2, even if the Caps Lock light stays on. This fixed shortcut requires Input Monitoring for ShotCraft. The app filters keyboard input for the physical Caps Lock key and leaves system mappings unchanged. The Capture Area menu also opens the interactive overlay.
+  - Capture sounds default to off. You can enable them in Settings.
   - `⌃⇧2` — **Capture with AI & Voice** (select region → floating AI & Voice panel opens beside your selection while annotations stay live)
 - **Floating AI & Voice Capture Panel (`⌃⇧2`)**:
   - Draw arrows/boxes/blur/text *while* the panel is open — sending re-renders the latest annotated PNG.
